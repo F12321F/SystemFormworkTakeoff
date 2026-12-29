@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>系統模圖面材料檢核</title>
+<meta name="claude:search" content="系統模板圖面的算量檢核工具。上傳 PDF、截圖或照片，由 Claude 讀圖清點構件與接點，再依規則算出整份材料表，並和人工手算數量逐項比對，標出不符的項目。支援蜂巢鋼與三角背撐架單面牆模、雙面牆模和柱模。formwork takeoff checker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c2027);--ink:light-dark(#14323b,#e4eff1);--mute:light-dark(#56707a,#9bb5bd);--line:light-dark(#d3dfe2,#29464f);--soft:light-dark(#eef5f5,#14303a);--top:#153f4b;--amber:#f0a13a;--bad:light-dark(#b3261e,#ff9d92);--badbg:light-dark(#fdecea,#43211f);--ok:light-dark(#1d6b58,#7fd4bd);--act:light-dark(#155968,#8fd0dc);--actink:light-dark(#fff,#0c2027)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:auto;padding:0 20px}
+header{background:var(--top);color:#fff;padding:30px 0 34px}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.15;font-weight:900;margin:0 0 8px}
+header p{margin:0;max-width:38em;color:#d3e5e8}
+h2{font-size:22px;line-height:1.3;margin:0 0 6px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 18px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-weight:700;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.go{background:var(--act);color:var(--actink);border-color:var(--act)}
+:is(button,input,select,textarea,.drop,summary):focus-visible,.drop:focus-within{outline:3px solid var(--amber);outline-offset:2px}
+select,input,textarea{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;min-height:44px}
+.in{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;margin-top:22px}
+.drop{position:relative;border:2px dashed #7fa9b2;border-radius:12px;min-height:250px;display:grid;place-items:center;text-align:center;background:#1c4d5a;overflow:hidden}
+.drop.over{border-color:var(--amber)}
+.drop img{max-width:100%;max-height:340px;display:block;background:#fff}
+.drop input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.drop b{font-size:20px;display:block}
+.set{display:grid;gap:12px;align-content:start}
+.set label{font-weight:700;display:grid;gap:5px}
+.set select{background:#fff;color:#14323b;width:100%}
+.set .go{background:var(--amber);border-color:var(--amber);color:#2b1a02;min-height:52px;font-size:18px}
+.set button:not(.go){background:transparent;border-color:#7fa9b2;color:#fff}
+.set small{color:#d3e5e8;font-size:14px}
+#msg{margin:14px 0 0;color:#fff;font-weight:500}#msg:empty{display:none}
+section{padding:30px 0 8px}
+.hint{color:var(--mute);margin:0 0 14px;max-width:46em}
+textarea{width:100%;min-height:170px;resize:vertical;line-height:1.5}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;align-items:center}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--line);margin:16px 0}
+.sum div{padding:12px 14px 12px 0}.sum b{display:block;font-size:34px;line-height:1.1;font-weight:900}.sum .bad b{color:var(--bad)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:14px;color:var(--mute);font-weight:500}
+th:first-child{padding-left:10px}
+th,td{padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{font-variant-numeric:tabular-nums}td input{width:92px;text-align:right}
+td b{font-weight:700}td small{display:block;color:var(--mute);font-size:14px;line-height:1.5}
+tr.diff td,tr.noread td,tr.unsure td{background:var(--badbg)}tr td:first-child{padding-left:10px}
+.st{font-weight:700;white-space:nowrap}.diff .st,.noread .st,.unsure .st{color:var(--bad)}.ok .st{color:var(--ok)}.nohand .st{color:var(--mute);font-weight:500}
+.tag{color:var(--bad);font-size:14px;font-weight:700}
+.js{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.js input{width:70px;min-height:36px;padding:3px 8px}
+details{margin-top:4px}summary{cursor:pointer;color:var(--act);font-size:14px;padding:4px 0}
+ul{padding-left:1.2em;margin:8px 0}
+[hidden]{display:none!important}
+footer{color:var(--mute);font-size:14px;padding:26px 0 40px}
+@media(max-width:760px){.in{grid-template-columns:minmax(0,1fr)}.wrap{padding:0 16px}.sum{grid-template-columns:repeat(2,minmax(0,1fr))}
+ thead{display:none}tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;padding:12px 10px;border-bottom:1px solid var(--line)}tr.diff,tr.noread,tr.unsure{background:var(--badbg)}
+ td,tr td:first-child{padding:0;border:0;background:none!important}td:first-child{grid-column:1/-1}td.n::before{content:attr(data-l);display:block;font-size:14px;color:var(--mute)}td.st{grid-column:1;grid-row:2;align-self:center}td.r{grid-column:2;grid-row:2}td.h{grid-column:3;grid-row:2}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>系統模圖面材料檢核</h1>
+  <p>上傳圖面，Claude 清點構件與接點，配件數量依公司規則計算，再和你的手算逐項比對。</p>
+  <div class="in">
+    <div class="drop" id="drop"><div id="ph"><b>選擇圖面或拍照</b>PDF、截圖、照片都可以<br>也可以拖曳進來，或直接貼上截圖</div><img id="prev" alt="已選擇的圖面" hidden><input type="file" id="file" accept="application/pdf,image/*" aria-label="選擇圖面、照片或 PDF"></div>
+    <div class="set">
+      <label>牆模類型<select id="sys"><option value="auto">自動判斷</option><option value="honeycomb">單面牆模：蜂巢鋼系統</option><option value="triangle">單面牆模：三角背撐架系統</option><option value="double">雙面牆模</option><option value="column">柱模</option></select></label>
+      <label id="pageBox" hidden>PDF 頁碼<select id="page"></select></label>
+      <button class="go" id="read" disabled>開始讀圖</button>
+      <button id="stop" hidden>停止</button>
+      <small>圖面會傳給 Claude，並使用你自己的 Claude 額度。手算數量不會傳出去，所以讀圖結果不受手算影響。</small>
+    </div>
+  </div>
+  <p id="msg" role="status" aria-live="polite"></p>
+</div></header>
+<main class="wrap">
+  <section>
+    <h2>你的手算數量</h2>
+    <p class="hint">每行一項：品名、規格、數量。可以從 Excel 整欄貼上，也可以貼上智算量 APP 匯出的案件檔內容。</p>
+    <textarea id="hand" aria-label="手算數量清單" placeholder="蜂巢鋼 BB1800 4&#10;上頂梁 TB2400 14&#10;螺絲螺母 48"></textarea>
+    <div class="row"><button id="sample">帶入測試清單（H4.0m 單面牆模）</button><button id="clear">清空</button></div>
+    <p id="bad" class="tag" role="status"></p>
+  </section>
+  <section id="res" hidden>
+    <h2 id="resT">比對結果</h2>
+    <p class="hint" id="resH"></p>
+    <div class="sum" id="sum"></div>
+    <div class="row"><label><input type="checkbox" id="only" style="min-height:0;width:20px;height:20px;vertical-align:-4px"> 只看需要處理的</label><button id="again" hidden>再讀一次核對</button><button id="copy">複製比對表</button></div>
+    <table><thead><tr><th>品項</th><th>圖面數量</th><th>手算數量</th><th>結果</th></tr></thead><tbody id="rows"></tbody></table>
+    <div id="notes"></div>
+  </section>
+  <footer>讀圖可能漏看或看錯。不符的項目請回到圖面確認，相符的項目也不代表工程安全核准。照片沒有尺寸時，只能當作輔助。</footer>
+</main>
+<script src="rules.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), R = Rules, KEY = 'drawing-check-v1';
+const STATE = { ok: '相符', diff: '不符', nohand: '沒有手算', noread: '圖上沒讀到', unsure: '看不清楚' };
+let file = null, pdf = null, S = { read: null, second: null, hand: '', sys: 'auto' }, ctl = null, sample = null, limits = null, loadNo = 0;
+const el = (t, a = {}, ...kids) => { const e = Object.assign(document.createElement(t), a); e.append(...kids); return e; };
+const say = t => { $('msg').textContent = t; };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+// 圖面載入
+async function load(f) {
+  const no = ++loadNo; file = pdf = null; $('read').disabled = true; $('pageBox').hidden = true; if (!f) return;
+  say('正在開啟圖面…');
+  try {
+    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+      const lib = await import('./lib/pdf.min.mjs'); lib.GlobalWorkerOptions.workerSrc = new URL('lib/pdf.worker.min.mjs', document.baseURI).href;
+      const doc = await lib.getDocument({ data: await f.arrayBuffer(), isEvalSupported: false }).promise; if (no !== loadNo) return;
+      pdf = doc; $('page').replaceChildren(...Array.from({ length: doc.numPages }, (_, i) => new Option(`第 ${i + 1} 頁`, i + 1))); $('pageBox').hidden = doc.numPages < 2;
+    }
+    file = f; await preview(no);
+  } catch { if (no === loadNo) { file = pdf = null; say('這個檔案打不開。請確認是 PDF 或圖片，或改用截圖。'); } }
+}
+async function render(long) {
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  if (pdf) {
+    const pg = await pdf.getPage(Number($('page').value) || 1), v = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: long / Math.max(v.width, v.height) });
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    await pg.render({ canvasContext: x, viewport: vp }).promise;
+  } else {
+    const b = await createImageBitmap(file), k = Math.min(1, long / Math.max(b.width, b.height));
+    c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); b.close();
+  }
+  return c;
+}
+async function preview(no = ++loadNo) {
+  const c = await render(1200); if (no !== loadNo) return;
+  $('prev').src = c.toDataURL('image/jpeg', .85); $('prev').hidden = false; $('ph').hidden = true;
+  $('read').disabled = !limits?.images; if (limits?.images) say(`已載入：${file.name || '貼上的截圖'}`); else unavailable();
+}
+// 整張圖一張＋局部放大數張，尺寸文字才看得清楚
+async function pieces() {
+  const c = await render(4400), max = Math.max(1, limits.images.maxCount), blob = (x, y, w, h, side) => new Promise((ok, no) => {
+    const k = Math.min(1, side / Math.max(w, h)), t = document.createElement('canvas'); t.width = Math.round(w * k); t.height = Math.round(h * k);
+    t.getContext('2d').drawImage(c, x, y, w, h, 0, 0, t.width, t.height); t.toBlob(b => b ? ok(b) : no(Error('blob')), 'image/jpeg', .92);
+  });
+  const big = Math.max(c.width, c.height) > 1500, wide = c.width >= c.height;
+  const [a, b] = !big ? [1, 1] : max >= 13 ? [4, 3] : max >= 10 ? [3, 3] : max >= 7 ? [3, 2] : max >= 5 ? [2, 2] : max >= 3 ? [2, 1] : [1, 1], [cols, rows] = wide ? [a, b] : [b, a];
+  const out = [await blob(0, 0, c.width, c.height, 1500)];
+  if (a * b > 1) for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+    const w = c.width / cols, h = c.height / rows, m = .08, x = Math.max(0, w * (q - m)), y = Math.max(0, h * (r - m));
+    out.push(await blob(x, y, Math.min(c.width, w * (q + 1 + m)) - x, Math.min(c.height, h * (r + 1 + m)) - y, 1500));
+  }
+  c.width = c.height = 0;
+  return { images: out, text: out.length > 1 ? `第 1 張是整張圖。第 2～${out.length} 張是同一張圖的局部放大，由左到右、由上到下共 ${rows} 列 ${cols} 欄，邊緣互相重疊，重疊處的構件不可重複計算。` : '這是整張圖。' };
+}
+
+const ERR = { rate_limited: '目前使用次數太多或額度已用完，請稍後再試。', session_expired: 'Claude 登入已過期，請重新登入。', image_rejected: '這張圖無法讀取，請換一個檔案或改用截圖。', refused: 'Claude 沒有處理這張圖，請換一張圖再試。', invalid_json: '這次的回答不完整，請再試一次。', not_granted: '你沒有允許這個頁面使用 Claude，所以不能讀圖。重新整理頁面後可以再選一次。', sampling_disabled: '你的帳號或組織目前不能在頁面中使用 Claude。', images_unavailable: '目前的檢視方式不能傳送圖片。' };
+const unavailable = () => say('目前無法使用讀圖。請登入 Claude 後，從 claude.ai 開啟這個頁面。');
+async function run(second) {
+  if (!file || !sample || ctl) return;
+  const my = ctl = new AbortController(), t0 = Date.now(), sys = $('sys').value; let phase = '正在準備圖面';
+  $('read').disabled = $('again').disabled = $('sys').disabled = $('file').disabled = $('page').disabled = true; $('stop').hidden = false;
+  const tick = setInterval(() => say(`${phase}… ${Math.round((Date.now() - t0) / 1000)} 秒`), 1000); say(phase + '…');
+  try {
+    const p = await pieces(); if (my.signal.aborted) throw { code: 'cancelled' }; phase = 'Claude 正在看圖清點，複雜的圖可能要幾分鐘';
+    const raw = await sample.json(R.prompt(p.text, sys), { images: p.images, modelTier: 'complex', effort: 'high', signal: my.signal, cache: false, onText: () => { phase = '正在整理結果'; } });
+    const got = R.clean(raw); if (sys !== 'auto') got.system = sys;
+    if (!got.materials.length) throw { code: 'empty' };
+    if (second) S.second = Object.fromEntries(R.compute(got).map(r => [r.id, r.qty])); else { S.read = got; S.second = null; }
+    save(); draw(); say(second ? '第二次讀圖完成，兩次數量不同的項目已標出。' : '讀圖完成。'); $('res').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  } catch (e) { say(e?.code === 'cancelled' ? '已停止。' : e?.code === 'empty' ? '圖上沒有讀到系統模構件，請確認圖面或改用更清楚的截圖。' : ERR[e?.code] || '讀圖沒有完成，請再試一次。'); }
+  finally { clearInterval(tick); ctl = null; $('stop').hidden = true; $('sys').disabled = $('file').disabled = $('page').disabled = $('again').disabled = false; $('read').disabled = !file; }
+}
+
+// 結果
+function manual() {
+  try { const m = R.parseManual($('hand').value); $('bad').textContent = m.bad.length ? `這幾行看不懂，沒有列入比對：${m.bad.join('、')}` : ''; return m.items; }
+  catch { $('bad').textContent = '貼上的案件檔格式不正確。'; return []; }
+}
+const table = () => R.compare(R.compute(S.read), manual());
+const spec = r => [R.sizeCode(r.key, r.size), r.spec].filter(Boolean).join('，');
+const need = r => ['diff', 'noread', 'unsure'].includes(r.state) || twice(r);
+const twice = r => S.second && r.state !== 'noread' && !(r.id in S.second && S.second[r.id] === r.qty);
+const stateText = r => r.state === 'diff' ? `手算${r.hand > r.qty ? '多' : '少'} ${Math.abs(r.hand - r.qty)}` : STATE[r.state];
+function setQty(fn) { return e => { const v = R.int(e.target.value); fn(e.target.value === '' ? null : v); save(); draw(); }; }
+function draw() {
+  const items = manual(); if (!S.read) { $('res').hidden = true; return; }
+  $('res').hidden = false; $('again').hidden = !file || !!S.second;
+  const all = R.compare(R.compute(S.read), items), focus = document.activeElement?.id;
+  $('resT').textContent = S.read.title || '比對結果';
+  $('resH').textContent = `類型：${R.SYSTEMS[S.read.system]}。${S.read.system === 'honeycomb' ? '' : '這一類還沒有用已確認數量的圖測試過，請逐項核對。'}圖面數量可以直接修改，配件會跟著重算。`;
+  const c = k => all.filter(r => r.state === k).length;
+  $('sum').replaceChildren(...[['相符', c('ok')], ['不符', c('diff'), 1], ['圖上沒讀到或看不清楚', c('noread') + c('unsure'), 1], ['沒有手算', c('nohand')]].map(([t, n, bad]) => el('div', { className: bad && n ? 'bad' : '' }, el('b', { textContent: n }), t)));
+  $('rows').replaceChildren(...all.filter(r => !$('only').checked || need(r)).map((r, i) => {
+    const first = el('td', {}, el('b', { textContent: r.name })), sp = spec(r); if (sp) first.append(' ' + sp);
+    if (r.low) first.append(el('small', { className: 'tag', textContent: '讀圖把握不高，請看圖確認' }));
+    if (twice(r)) first.append(el('small', { className: 'tag', textContent: `兩次讀圖不同：${r.qty ?? '看不清楚'}／${r.id in S.second ? S.second[r.id] ?? '看不清楚' : '沒讀到'}` }));
+    if (r.how) first.append(el('small', { textContent: r.how }));
+    if (r.parts?.length) {
+      first.append(el('small', { textContent: r.parts.map(p => `${p.joint.label} ${p.n ?? '？'}×${p.f}`).join(' ＋ ') }));
+      const own = r.parts.filter(p => !p.joint.from);
+      if (own.length) first.append(el('details', { open: openRows.has(r.id), ontoggle: e => openRows[e.target.open ? 'add' : 'delete'](r.id) }, el('summary', { textContent: '修改接點數' }), ...own.map(p => el('div', { className: 'js' }, el('label', {}, p.joint.label + ' ', el('input', { id: `j-${r.id}-${p.joint.id}`, type: 'number', min: 0, inputMode: 'numeric', value: p.n ?? '', onchange: setQty(v => { S.read.joints[p.joint.id].n = v; }) })), el('small', { textContent: `${p.how}（${p.joint.rule}）` })))));
+    }
+    const m = !r.derived && r.state !== 'noread' && S.read.materials.find(x => x.id === r.id);
+    const readCell = el('td', { className: 'n r' }, m ? el('input', { id: 'r-' + r.id, type: 'number', min: 0, inputMode: 'numeric', value: r.qty ?? '', ariaLabel: `${r.name} ${sp} 圖面數量`, onchange: setQty(v => { m.qty = v; m.low = false; }) }) : el('b', { textContent: r.qty ?? '－' }));
+    readCell.dataset.l = '圖面'; const handCell = el('td', { className: 'n h' }, el('b', { textContent: r.hand ?? '－' })); handCell.dataset.l = '手算';
+    return el('tr', { className: r.state }, first, readCell, handCell, el('td', { className: 'st', textContent: stateText(r) }));
+  }));
+  if (!$('rows').children.length) $('rows').append(el('tr', {}, el('td', { colSpan: 4, textContent: '沒有需要處理的項目。' })));
+  $('notes').replaceChildren(...(S.read.notes.length ? [el('h2', { textContent: '讀圖時的疑問', style: 'margin-top:26px' }), el('ul', {}, ...S.read.notes.map(n => el('li', { textContent: n })))] : []));
+  if (focus) $(focus)?.focus();
+}
+const openRows = new Set();
+
+$('file').onchange = e => { const f = e.target.files[0]; if (f) load(f); e.target.value = ''; };
+$('page').onchange = () => preview().catch(() => say('這一頁打不開。'));
+for (const t of ['dragover', 'dragleave', 'drop']) $('drop').addEventListener(t, e => { e.preventDefault(); $('drop').classList.toggle('over', t === 'dragover'); if (t === 'drop' && !ctl && e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); });
+addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])][0]; if (f && !ctl) { e.preventDefault(); load(f); } });
+$('read').onclick = () => run(false); $('again').onclick = () => run(true); $('stop').onclick = () => ctl?.abort();
+$('hand').oninput = () => { S.hand = $('hand').value; save(); draw(); };
+const setHand = t => { $('hand').value = S.hand = t; save(); draw(); };
+$('sample').onclick = () => setHand(R.SAMPLE); $('clear').onclick = () => setHand('');
+$('sys').onchange = () => { S.sys = $('sys').value; save(); }; $('only').onchange = draw;
+$('copy').onclick = async () => {
+  const cell = v => { const t = String(v).replace(/[\t\r\n]+/g, ' '); return /^[=+\-@]/.test(t) ? "'" + t : t; };
+  const t = [['品名', '規格', '圖面數量', '手算數量', '結果'], ...table().map(r => [r.name, spec(r), r.qty ?? '', r.hand ?? '', stateText(r)])].map(l => l.map(cell).join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(t); $('copy').textContent = '已複製，可貼到 Excel'; } catch { $('copy').textContent = '複製失敗，請再按一次'; } setTimeout(() => { $('copy').textContent = '複製比對表'; }, 2500);
+};
+
+const start = d => {
+  let old = d; if (!old?.sys) { try { old = JSON.parse(localStorage.getItem(KEY)); } catch {} }
+  if (old && typeof old === 'object') S = { ...S, ...old };
+  $('hand').value = S.hand || ''; $('sys').value = S.sys || 'auto';
+  try { draw(); } catch { S.read = S.second = null; $('res').hidden = true; }
+};
+const hot = window.claude?.hot; hot?.snapshot?.(() => S); if (hot?.ready) hot.ready(start); else start(hot?.data);
+(async () => {
+  sample = window.claude?.use ? await window.claude.use('sample').catch(() => null) : null;
+  limits = sample ? await sample.limits().catch(() => null) : null;
+  if (!limits?.images) unavailable(); else if (file) $('read').disabled = false;
+})();
+}
+</script>
+</body>
+</html>

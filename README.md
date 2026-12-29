@@ -16,3 +16,11 @@
 ## 從舊版搬移案件
 
 舊版與這個網址的儲存空間不同。先在舊版逐案「匯出案件 JSON」，再到新版匯入。
+
+## 圖面材料檢核（drawing-check/）
+
+上傳 PDF、截圖或照片，由 Claude 讀圖清點構件與接點，再依規則計算配件並和手算比對。
+
+- 使用位置：https://claude.ai/artifact/YXQmXYdKzPpskbBkP8wWkg 。讀圖需要 claude.ai 的功能，在 GitHub Pages 開啟時不能讀圖。
+- 規則與讀圖說明在 `drawing-check/rules.js`；修改後執行 `node drawing-check/rules.test.js`，再把 `index.html`、`rules.js` 更新到上面的頁面。
+- 目前只有蜂巢鋼單面牆模（FW-002-T002）有已確認數量的測試資料。
